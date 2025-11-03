@@ -1,0 +1,226 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.2.0'
+    id 'io.spring.dependency-management' version '1.1.4'
+    id 'jacoco'
+}
+
+group = 'com.fresh'
+version = '1.0.0'
+
+java {
+    sourceCompatibility = '17'
+}
+
+configurations {
+    compileOnly {
+        extendsFrom annotationProcessor
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Spring Boot Starters
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    // JWT
+    implementation 'io.jsonwebtoken:jjwt-api:0.12.3'
+    runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.3'
+    runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.3'
+
+    // Database
+    runtimeOnly 'com.h2database:h2'
+    runtimeOnly 'org.postgresql:postgresql'
+
+    // Lombok
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    // Development Tools
+    developmentOnly 'org.springframework.boot:spring-boot-devtools'
+
+    // Test
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    finalizedBy jacocoTestReport
+}
+
+// ==============================================================================
+// JaCoCo 코드 커버리지 설정
+// ==============================================================================
+
+jacoco {
+    toolVersion = "0.8.11"
+    reportsDirectory = layout.buildDirectory.dir('reports/jacoco')
+}
+
+// 테스트 실행 설정
+tasks.named('test') {
+    // JUnit 5 플랫폼 사용
+    useJUnitPlatform()
+
+    // 테스트 완료 후 자동으로 JaCoCo 리포트 생성
+    finalizedBy jacocoTestReport, jacocoTestCoverageVerification
+
+    // 테스트 로깅 설정
+    testLogging {
+        events "passed", "skipped", "failed"
+        exceptionFormat "full"
+        showStandardStreams = false
+    }
+}
+
+// JaCoCo HTML/XML 리포트 생성
+jacocoTestReport {
+    dependsOn test
+
+    reports {
+        // XML 리포트 (CI/CD, SonarQube 연동용)
+        xml.required = true
+        xml.outputLocation = file("${buildDir}/reports/jacoco/test/jacocoTestReport.xml")
+
+        // HTML 리포트 (개발자용, 브라우저에서 확인)
+        html.required = true
+        html.outputLocation = file("${buildDir}/reports/jacoco/test/html")
+
+        // CSV 리포트 (데이터 분석용)
+        csv.required = true
+        csv.outputLocation = file("${buildDir}/reports/jacoco/test/jacocoTestReport.csv")
+    }
+
+    // 커버리지 제외 대상 설정
+    afterEvaluate {
+        classDirectories.setFrom(files(classDirectories.files.collect {
+            fileTree(dir: it, exclude: [
+                // DTO (Data Transfer Object) - 로직 없음
+                '**/dto/**',
+
+                // Configuration 클래스 - Spring 설정
+                '**/config/**',
+
+                // Entity 클래스 - JPA 엔티티
+                '**/entity/**',
+
+                // Application 진입점
+                '**/*Application.class',
+
+                // 예외 클래스
+                '**/exception/**',
+
+                // 상수 클래스
+                '**/constants/**',
+                '**/enums/**'
+            ])
+        }))
+    }
+
+    // 리포트 생성 후 콘솔 출력
+    doLast {
+        println ""
+        println "========================================"
+        println "✅ JaCoCo Coverage Report Generated!"
+        println "========================================"
+        println "HTML Report: ${reports.html.outputLocation}/index.html"
+        println "XML Report:  ${reports.xml.outputLocation}"
+        println "CSV Report:  ${reports.csv.outputLocation}"
+        println "========================================"
+        println ""
+        println "📊 Open HTML report:"
+        println "   open ${reports.html.outputLocation}/index.html"
+        println ""
+    }
+}
+
+// 커버리지 검증 (최소 요구사항)
+jacocoTestCoverageVerification {
+    dependsOn jacocoTestReport
+
+    violationRules {
+        // 전체 커버리지 규칙
+        rule {
+            enabled = true
+            element = 'BUNDLE'  // 전체 프로젝트
+
+            limit {
+                counter = 'LINE'          // 라인 커버리지
+                value = 'COVEREDRATIO'    // 커버된 비율
+                minimum = 0.60            // 최소 60%
+            }
+
+            limit {
+                counter = 'BRANCH'        // 분기 커버리지
+                value = 'COVEREDRATIO'
+                minimum = 0.50            // 최소 50%
+            }
+        }
+
+        // 클래스 단위 커버리지 규칙
+        rule {
+            enabled = true
+            element = 'CLASS'
+
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 0.70            // 각 클래스 최소 70%
+            }
+
+            // 예외: 특정 클래스 제외
+            excludes = [
+                '*.dto.*',
+                '*.config.*',
+                '*.entity.*',
+                '*Application'
+            ]
+        }
+    }
+
+    // 검증 실패 시 빌드 중단 (CI/CD에서 활용)
+    //ignoreFailures = false
+}
+
+// 커스텀 태스크: 커버리지 리포트 생성 + 검증
+task coverageReport {
+    group = 'verification'
+    description = 'Generate JaCoCo coverage report and verify coverage thresholds'
+
+    dependsOn test, jacocoTestReport, jacocoTestCoverageVerification
+
+    doLast {
+        println ""
+        println "╔════════════════════════════════════════╗"
+        println "║  Coverage Report & Verification Done  ║"
+        println "╚════════════════════════════════════════╝"
+        println ""
+    }
+}
+
+// 커스텀 태스크: 커버리지 리포트만 열기
+task openCoverageReport {
+    group = 'verification'
+    description = 'Open JaCoCo HTML coverage report in browser'
+
+    doLast {
+        def reportPath = "${buildDir}/reports/jacoco/test/html/index.html"
+        def reportFile = file(reportPath)
+
+        if (reportFile.exists()) {
+            println "Opening coverage report: ${reportPath}"
+            exec {
+                commandLine 'open', reportPath
+            }
+        } else {
+            println "❌ Coverage report not found. Run './gradlew test jacocoTestReport' first."
+        }
+    }
+}

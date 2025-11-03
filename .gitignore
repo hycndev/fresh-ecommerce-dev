@@ -1,0 +1,34 @@
+*.yml
+*.class
+/apps/api/.gradle/
+
+# Java/Gradle Build artifacts
+/apps/api/build/
+!.gradle
+.gradle/
+
+# Test Reports & Coverage (Gradle/Jacoco)
+/apps/api/build/reports/
+/apps/api/build/test-results/
+/apps/api/build/jacoco/
+/apps/api/*.exec
+
+# Python (test-web)
+/test-web/venv/
+/test-web/__pycache__/
+/test-web/**/__pycache__/
+/test-web/*.pyc
+/test-web/**/*.pyc
+/test-web/screenshots/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
